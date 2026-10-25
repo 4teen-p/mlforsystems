@@ -1,0 +1,4 @@
+lw x1, 0(x10)
+add x2, x1, x11
+addi x5, x6, 1
+xor x7, x8, x9
