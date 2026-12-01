@@ -1,6 +1,4 @@
 # RISC-V Instruction Scheduling Using ML-Guided A*
-- Yoel Polanco
-- U54474683
 
 ## 1. Project Overview
 
