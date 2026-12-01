@@ -1,0 +1,22 @@
+lw x1, 0(x10)
+add x2, x1, x3
+lw x4, 4(x10)
+sub x5, x4, x6
+lw x7, 8(x10)
+xor x8, x7, x9
+lw x11, 12(x10)
+and x12, x11, x13
+lw x14, 16(x10)
+or x15, x14, x16
+lw x18, 20(x10)
+add x19, x18, x21
+lw x22, 24(x10)
+sub x23, x22, x24
+lw x25, 28(x10)
+xor x26, x25, x27
+lw x28, 32(x10)
+and x29, x28, x30
+addi x31, x31, 1
+or x3, x6, x9
+add x17, x2, x5
+sw x17, 0(x20)

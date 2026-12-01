@@ -1,0 +1,7 @@
+model,0.0,All
+Forced-Stall A*,90,90
+Linear Regression A*,90,90
+MLP Regressor A*,90,90
+Manual A*,90,90
+UCS,88,88
+All,448,448

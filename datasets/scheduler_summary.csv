@@ -1,0 +1,4 @@
+model,total_blocks,completed_blocks,optimal_blocks,mean_expanded,median_expanded,mean_time,total_time,mean_state_reduction,median_state_reduction,mean_additional_stalls,max_additional_stalls,completion_rate,optimality_rate
+Manual A*,90,90,90,7154.577777777778,512.5,0.06025359777775318,5.422823799997786,0.0,0.0,0.0,0.0,100.0,100.0
+Linear Regression A*,90,90,90,683.3,26.5,2.114226127777652,190.28035149998868,78.83089756513274,87.32683014139968,0.0,0.0,100.0,100.0
+MLP Regressor A*,90,90,90,273.72222222222223,35.0,0.5769718544443498,51.92746689999149,73.63703859264848,85.42095982524705,0.0,0.0,100.0,100.0

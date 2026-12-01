@@ -1,0 +1,12 @@
+lw x1, 0(x10)
+add x2, x1, x3
+lw x4, 4(x10)
+sub x5, x4, x6
+lw x7, 8(x10)
+xor x8, x7, x9
+lw x11, 12(x10)
+and x12, x11, x13
+or x14, x15, x16
+addi x18, x18, 1
+add x17, x2, x5
+sw x17, 0(x20)

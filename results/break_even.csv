@@ -1,0 +1,9 @@
+Metric,Value
+Initial computational cost (s),1621.103386200004
+Baseline time per block (s),0.04819354444205399
+MLP time per block (s),0.537812841107047
+Net time saved per block (s),-0.489619296664993
+Mean states saved per block,6809.2
+Total state reduction (%),96.13546197975413
+Search speedup (x),0.08961025241206816
+Break-even uses,inf

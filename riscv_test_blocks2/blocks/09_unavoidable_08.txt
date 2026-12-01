@@ -1,0 +1,8 @@
+lw x1, 0(x10)
+add x2, x1, x4
+lw x4, 4(x10)
+add x5, x4, x2
+lw x7, 8(x10)
+add x8, x7, x9
+lw x11, 12(x10)
+sub x12, x11, x13

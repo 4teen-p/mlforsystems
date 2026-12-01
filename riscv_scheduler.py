@@ -1,12 +1,30 @@
 import heapq
 import itertools
 import math
+import re
+
+REGISTER_ALIASES = {
+    "zero": "x0", "ra": "x1", "sp": "x2", "gp": "x3", "tp": "x4", "t0": "x5", "t1": "x6", "t2": "x7", "s0": "x8",
+    "fp": "x8", "s1": "x9", "a0": "x10", "a1": "x11", "a2": "x12", "a3": "x13", "a4": "x14", "a5": "x15", "a6": "x16",
+    "a7": "x17", "s2": "x18", "s3": "x19", "s4": "x20", "s5": "x21", "s6": "x22", "s7": "x23", "s8": "x24", "s9": "x25",
+    "s10": "x26", "s11": "x27", "t3": "x28", "t4": "x29", "t5": "x30", "t6": "x31",
+}
+
+
+def normalize_register(reg):
+    reg = reg.strip().lower()
+    reg = REGISTER_ALIASES.get(reg, reg)
+
+    if not re.fullmatch(r"x(?:[0-9]|[12][0-9]|3[01])", reg):
+        raise ValueError(f"Invalid RISC-V register: {reg}")
+
+    return reg
 
 
 class Instruction:
     def __init__(self, idx, text, op, rd, rs1, rs2, instr_type=None, offset=None):
         self.idx = idx  # instruction index in the block
-        self.text = text  # original text
+        self.text = text  # canonical assembly text
         self.op = op  # opcode
         self.rd = rd  # destination register (may be None)
         self.rs1 = rs1  # source register 1 (may be None)
@@ -28,39 +46,56 @@ class Instruction:
         return f"{self.idx}: {self.text}"
 
 
+# Supported RV64 register and instruction syntax.
+REG_TOKEN = r"[a-z][a-z0-9]*|x[0-9]+"
+ALU_PATTERN = re.compile(rf"^(add|sub|and|or|xor)\s+({REG_TOKEN})\s*,\s*({REG_TOKEN})\s*,\s*({REG_TOKEN})$", re.I)
+IMM_PATTERN = re.compile(rf"^(addi|slli)\s+({REG_TOKEN})\s*,\s*({REG_TOKEN})\s*,\s*([+-]?\d+)$", re.I)
+MEM_PATTERN = re.compile(rf"^(lw|sw)\s+({REG_TOKEN})\s*,\s*([+-]?\d+)\s*\(\s*({REG_TOKEN})\s*\)$", re.I)
+
+
 def parse_riscv(instr_text, idx):
+    """Decode a supported RV64 instruction and canonicalize register names.
+
+    Keeps the existing Instruction API, including instr_type and offset.
+    The normalized .text can be emitted directly as RISC-V assembly.
     """
-    Very small parser for ALU, load, store, and immediate instructions.
-    Assumes well-formed RISC-V syntax.
-    """
-    parts = instr_text.replace(",", " ").split()
-    op = parts[0]
+    text = instr_text.split("#", 1)[0].strip().lower()
+    if not text:
+        raise ValueError(f"Empty instruction at index {idx}")
 
-    # ALU ops: add rd rs1 rs2
-    if op in ["add", "sub", "and", "or", "xor"]:
-        rd, rs1, rs2 = parts[1:4]
-        return Instruction(idx, instr_text, op, rd, rs1, rs2, "ALU")
+    match = ALU_PATTERN.fullmatch(text)
+    if match:
+        op, rd, rs1, rs2 = match.groups()
+        rd, rs1, rs2 = map(normalize_register, (rd, rs1, rs2))
+        canonical = f"{op} {rd}, {rs1}, {rs2}"
+        return Instruction(idx, canonical, op, rd, rs1, rs2, "ALU")
 
-    # Immediate ops: addi rd rs1 imm
-    if op in ["addi"]:
-        rd, rs1 = parts[1:3]
-        return Instruction(idx, instr_text, op, rd, rs1, None, "ALU_IMMEDIATE")
+    match = IMM_PATTERN.fullmatch(text)
+    if match:
+        op, rd, rs1, immediate = match.groups()
+        rd, rs1 = map(normalize_register, (rd, rs1))
+        immediate = int(immediate)
+        if op == "addi" and not -2048 <= immediate <= 2047:
+            raise ValueError(f"addi immediate out of range: {immediate}")
+        if op == "slli" and not 0 <= immediate <= 63:
+            raise ValueError(f"slli shift amount out of range: {immediate}")
+        canonical = f"{op} {rd}, {rs1}, {immediate}"
+        return Instruction(idx, canonical, op, rd, rs1, None, "ALU_IMMEDIATE")
 
-    # Load: lw rd offset(rs1)
-    if op == "lw":
-        rd = parts[1]
-        offset, reg = parts[2].split("(")
-        rs1 = reg[:-1]  # remove ')'
-        return Instruction(idx, instr_text, op, rd, rs1, None, "LOAD", int(offset))
+    match = MEM_PATTERN.fullmatch(text)
+    if match:
+        op, data_reg, offset, base_reg = match.groups()
+        data_reg = normalize_register(data_reg)
+        base_reg = normalize_register(base_reg)
+        offset = int(offset)
+        if not -2048 <= offset <= 2047:
+            raise ValueError(f"{op} offset out of range: {offset}")
+        canonical = f"{op} {data_reg}, {offset}({base_reg})"
+        if op == "lw":
+            return Instruction(idx, canonical, op, data_reg, base_reg, None, "LOAD", offset)
+        return Instruction(idx, canonical, op, None, base_reg, data_reg, "STORE", offset)
 
-    # Store: sw rs2 offset(rs1)
-    if op == "sw":
-        rs2 = parts[1]
-        offset, reg = parts[2].split("(")
-        rs1 = reg[:-1]
-        return Instruction(idx, instr_text, op, None, rs1, rs2, "STORE", int(offset))
-
-    raise ValueError(f"Unsupported instruction: {instr_text}")
+    raise ValueError(f"Unsupported or malformed RISC-V instruction: {instr_text}")
 
 
 def memory_may_overlap(i, j):
@@ -135,31 +170,39 @@ class RiscvScheduler:
     def goal_test(self, state):
         return len(state) == len(self.dag)
 
-    def pipeline_diagram(self, schedule):
+    def pipeline_rows(self, schedule):
         """Return a five-stage pipeline diagram with load-use stalls."""
-        schedule = tuple(schedule)
 
         if not schedule:
-            return "Empty schedule."
+            return 0, []
 
         rows = []
+
         previous_id = None
         previous_ex = None
 
         for position, instr_idx in enumerate(schedule):
+
+            # First instruction starts at cycle 1.
             if position == 0:
                 fetch = 1
                 decode = 2
+                stall = False
+
             else:
-                # Fetch follows the previous instruction's initial decode.
-                # Decode waits until the previous instruction enters EX.
-                fetch = previous_id
-                decode = previous_ex
+                # Next instruction follows the previous instruction.
+                fetch, decode = previous_id, previous_ex
 
-            stall = (position > 0 and self.needs_stall(schedule[position - 1], instr_idx))
+                # Check for a load-use dependency.
+                stall = self.needs_stall(schedule[position - 1], instr_idx)
 
-            execute = decode + 1 + int(stall)
+            # Determine execution cycle.
+            execute = decode + 1
 
+            if stall:
+                execute += 1
+
+            # Build the normal pipeline stages.
             stages = {
                 fetch: "IF",
                 decode: "ID",
@@ -168,36 +211,23 @@ class RiscvScheduler:
                 execute + 2: "WB",
             }
 
-            # Instruction held in IF while the preceding instruction stalls.
+            # Insert waiting cycles between IF and ID.
             for cycle in range(fetch + 1, decode):
                 stages[cycle] = "ST"
 
-            # Instruction held in ID by its own load-use dependency.
-            for cycle in range(decode + 1, execute):
-                stages[cycle] = "ST"
+            # Insert waiting cycles between ID and EX.
+            if stall:
+                stages[decode + 1] = "ST"
 
             rows.append((instr_idx, stages))
+
+            # Save stage positions for the next instruction.
             previous_id = decode
             previous_ex = execute
 
         total_cycles = previous_ex + 2
 
-        header = ["Instruction"] + [str(cycle) for cycle in range(1, total_cycles + 1)]
-        lines = ["| " + " | ".join(header) +
-                 " |", "| " + " | ".join(["---"] * len(header)) + " |", ]
-
-        for instr_idx, stages in rows:
-            text = self.instrs[instr_idx].text
-            cells = [f"[{instr_idx}] {text}"] + [
-                stages.get(cycle, "")
-                for cycle in range(1, total_cycles + 1)
-            ]
-
-            lines.append("| " + " | ".join(cells) + " |")
-
-        lines.append(f"\nCycles: {total_cycles}; "            f"stalls: {self.count_stalls(schedule)}")
-
-        return "\n".join(lines)
+        return total_cycles, rows
 
     def find_forwarding(self, schedule):
         """Return forwarding transfers using precomputed operand producers."""
@@ -327,7 +357,6 @@ class RiscvScheduler:
                 new_state = state + (instr,)
                 yield new_state, instr
 
-
     def ucs(self, max_expansions=2000000):
         start = ()
         frontier = []  # [(0, start, [])]  # (cost, state, path)
@@ -365,15 +394,41 @@ class RiscvScheduler:
         """Lower bound: one cycle per remaining instruction."""
         return len(self.instrs) - len(state)
 
-    def astar_search(self, max_expansions=2000000):
+    def forced_stall_heuristic(self, state):
+
+        h = self.heuristic(state)
+
+        # Initial or terminal state
+        if not state or h == 0:
+            return h
+
+        last = state[-1]
+
+        # Only loads can introduce stalls in our pipeline model
+        if self.instrs[last].instr_type != "LOAD":
+            return h
+
+        # Check for a stall-free ready instruction
+        for _, j in self.successors(state):
+            if not self.needs_stall(last, j):
+                return h
+
+        # All ready instructions introduce a stall
+        return h + 1
+
+    def astar_search(self, max_expansions=2000000, use_forced_stall=False):
         """Return the schedule, cost, expanded states, and status."""
+
         start_state = ()
         num_expanded_states = 0
         visited = set()
         counter = itertools.count()
 
+        # Select heuristic
+        select_heuristic = (self.forced_stall_heuristic if use_forced_stall else self.heuristic)
+
         # Entries: (f, g, tie-breaker, partial schedule)
-        pq = [(self.heuristic(start_state), 0, next(counter), start_state,)]
+        pq = [(select_heuristic(start_state), 0, next(counter), start_state)]
 
         best_cost = {start_state: 0}
 
@@ -398,8 +453,10 @@ class RiscvScheduler:
 
                 if new_state not in best_cost or new_g < best_cost[new_state]:
                     best_cost[new_state] = new_g
-                    new_f = new_g + self.heuristic(new_state)
+                    new_f = new_g + select_heuristic(new_state)
 
-                    heapq.heappush(pq, (new_f, new_g, next(counter), new_state,))
+                    heapq.heappush(
+                        pq, (new_f, new_g, next(counter), new_state)
+                    )
 
         return None, math.inf, num_expanded_states, "fail1"

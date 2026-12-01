@@ -1,0 +1,2 @@
+model,instruction_count,original_stalls,original_cycles,schedule,scheduled_stalls,scheduled_cycles,expanded_states,execution_time,heuristic_calls,speedup,status,block_id,dependency_prob
+Manual A*,13,0,17,,,,100000,1.7075470999989193,,,fail2,10000,0.2

@@ -1,0 +1,5 @@
+model,training_time
+Linear Regression,0.013204399991082028
+Decision Tree,0.06693349999841303
+Random Forest,0.32342220001737587
+MLP Regressor,1.1572518000029959

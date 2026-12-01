@@ -1,0 +1,7 @@
+Metric,Value
+Data generation time (s),1620.0
+Generated basic blocks,10000.0
+Successfully solved blocks,8863.0
+Nonterminal labeled states,67025.0
+Amortized cost per solved block (s),0.1827823536048742
+Amortized cost per state label (ms),24.170085788884744

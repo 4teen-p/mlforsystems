@@ -1,0 +1,5 @@
+model,inference_time
+Linear Regression,4.8288000019965694e-05
+Decision Tree,0.00037566610000794754
+Random Forest,0.017917124900006458
+MLP Regressor,5.8107699995161964e-05

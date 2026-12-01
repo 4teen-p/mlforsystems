@@ -1,0 +1,15 @@
+Metric,Value
+Training samples,46749.0
+Number of features,20.0
+Training time (s),1.1033862000040244
+Trainable parameters,1217.0
+Parameter memory (KB),9.5078125
+Serialized model size (KB),45.529296875
+Serialized scaler size (KB),1.357421875
+Total deployment size (KB),46.88671875
+Inference runs,1000.0
+Mean inference time (us),441.3903003151063
+Median inference time (us),438.79999429918826
+Std inference time (us),30.94082928353673
+95th percentile inference time (us),467.620010022074
+Peak traced inference memory (KB),6.3662109375

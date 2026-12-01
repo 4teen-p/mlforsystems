@@ -1,0 +1,7 @@
+model,runs,median,spread,budget
+Forced-Stall A*,90.0,504.5,3948.25,100000.0
+Linear Regression A*,90.0,26.5,232.0,100000.0
+MLP Regressor A*,90.0,35.0,114.0,100000.0
+Manual A*,90.0,512.5,4022.25,100000.0
+UCS,90.0,554.0,8251.25,100000.0
+Theoretical bound,,9.0,4.0,
